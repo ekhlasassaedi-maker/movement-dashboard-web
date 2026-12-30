@@ -668,6 +668,7 @@ input[type=search]{background:var(--surface);border-color:var(--line);box-shadow
 .visitgrp .planc:first-child{margin-top:0}
 .planc .planview{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:6px}
 .planc .planview li{margin:0;line-height:1.45}
+.planview .pln{color:var(--pink);font-family:var(--f-mono)}
 /* patient view */
 .pt-hi{letter-spacing:-.01em}
 .pt-cta{background:var(--grad);border-radius:16px;box-shadow:0 14px 32px -16px rgba(224,81,155,.75),inset 0 1px 0 rgba(255,255,255,.16);transition:transform .15s,filter .15s}
@@ -16609,7 +16610,7 @@ function renderPlanBox(){
 function showPastPlan(){
   const v = $('#pastview'); if (!v) return;
   const p = curP() || {}, lines = ui.pastPlan ? ((p.plans || {})[ui.pastPlan] || []).map(trimS).filter(Boolean) : [];
-  v.innerHTML = !ui.pastPlan ? '' : lines.length ? '<ol class="planview">' + lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '<span class="nodata">Empty plan</span>';
+  v.innerHTML = !ui.pastPlan ? '' : lines.length ? planOL(lines, 'planview') : '<span class="nodata">Empty plan</span>';
 }
 async function saveImpression(){
   const p = curP(); if (!p) return;
@@ -17821,9 +17822,13 @@ async function cohortCSV(){
   const rows = r.rows.map(x => { const d = x.p.demo || {}; return [x.p.id, [d.fi, d.la].filter(Boolean).join(''), x.dx, x.age ? x.age.yrs : '', d.sex || '', r.part ? partLabel(PART(r.part)) : '', r.metric, x.hit ? x.hit.e.date : '', x.hit ? (x.hit.e.time || '') : '', x.hit ? fmtN(x.hit.v) : '', x.hit ? ((x.hit.e.values || {}).m_state || '') : '', x.hit ? (x.hit.e.src || 'clinician') : '', r.miss ? partLabel(PART(r.miss)) : '', r.miss ? (x.miss || 'never') : '']; });
   if (await saveFile('movement-cohort-' + todayStr() + '.csv', rowsToCSV(head, rows), 'text/csv')) toast('CSV ready');
 }
+function appVersionLine(){
+  const v = (window.WA && WA.VERSION) || '';
+  return '<p class="hint" id="wa_ver" style="text-align:center;margin:18px 0 6px">Movement Dashboard web · ' + (v && v.indexOf('__') < 0 ? 'version ' + esc(v) : 'test copy (not published)') + '</p>';
+}
 function homeToolsHTML(){
   return '<details class="panel hdet" id="codet"' + (ui.coOpen ? ' open' : '') + '><summary>Cohort search</summary><div id="cobody"></div></details>' +
-    masarPanelHTML() + clinPanelHTML() + '<details class="panel hdet" id="bkdet"' + (ui.bkOpen ? ' open' : '') + '><summary>Backup and restore<span id="bkbadge"></span></summary><div id="bkbody"><div id="bkrem"></div>' + backupPanelHTML() + '</div></details>';
+    masarPanelHTML() + clinPanelHTML() + '<details class="panel hdet" id="bkdet"' + (ui.bkOpen ? ' open' : '') + '><summary>Backup and restore<span id="bkbadge"></span></summary><div id="bkbody"><div id="bkrem"></div>' + backupPanelHTML() + '</div></details>' + appVersionLine();
 }
 function wireHomeTools(){
   const cd = $('#codet'), bd = $('#bkdet'); if (!cd || !bd) return;
@@ -17996,7 +18001,7 @@ function noteHTML(m){
       (m.bx.plan.length ? '<table><thead><tr>' + (m.bx.hasN ? '<th>Muscle</th>' : '') + (m.bx.hasR ? '<th>R</th>' : '') + (m.bx.hasL ? '<th>L</th>' : '') + '</tr></thead><tbody>' + m.bx.plan.map(x => '<tr>' + (m.bx.hasN ? '<td dir="auto">' + esc(x.n) + '</td>' : '') + (m.bx.hasR ? '<td dir="auto">' + esc(x.r) + '</td>' : '') + (m.bx.hasL ? '<td dir="auto">' + esc(x.l) + '</td>' : '') + '</tr>').join('') + '</tbody></table>' : '');
   }
   if (m.impr.s || m.impr.i) b += '<h2>Impression</h2>' + (m.impr.s ? '<p><span class="mut">Subjective</span><br><span dir="auto" style="white-space:pre-wrap">' + esc(m.impr.s) + '</span></p>' : '') + (m.impr.i ? '<p><span class="mut">Impression</span><br><span dir="auto" style="white-space:pre-wrap">' + esc(m.impr.i) + '</span></p>' : '');
-  b += '<h2>Plan</h2>' + (m.plan.length ? '<ol>' + m.plan.map(x => '<li dir="auto">' + esc(x) + '</li>').join('') + '</ol>' : '<p class="mut">No plan recorded for this date.</p>');
+  b += '<h2>Plan</h2>' + (m.plan.length ? planOL(m.plan) : '<p class="mut">No plan recorded for this date.</p>');
   b += '<h2>Educational material shared</h2>' + (m.edu.length ? '<ul>' + m.edu.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="mut">None recorded for this date.</p>');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visit note ' + esc(m.pid) + ' ' + esc(m.date) + '</title><style>' + PAPER_CSS + '</style></head><body><main>' + b + '</main></body></html>';
 }
@@ -18028,6 +18033,12 @@ function renderNotePage(m){
   });
   noteRefresh();
 }
+/* a numbered plan list where each line reads in its own direction (Arabic right to left, English left to right) and its number stays at the start of that line */
+function planOL(lines, cls, num){
+  num = num || (n => String(n));
+  return '<ol' + (cls ? ' class="' + cls + '"' : '') + ' style="list-style:none;margin:0;padding:0">' + lines.map((x, i) =>
+    '<li dir="auto" style="display:flex;gap:.6em;align-items:baseline;margin:.3em 0"><span class="pln" style="flex:none;min-width:1.5em;text-align:center;unicode-bidi:isolate;direction:ltr">' + num(i + 1) + '.</span><span style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">' + esc(x) + '</span></li>').join('') + '</ol>';
+}
 function recentImpressionCard(){
   const p = curP() || {}, all = p.impr || {}, ds = Object.keys(all).filter(k => trimS(all[k].i)).sort(), d = ds[ds.length - 1], im = d ? all[d] : null;
   return '<div class="card planc"><div class="chead"><span class="ct">Most recent impression</span>' + (d ? '<span class="cn">Visit ' + esc(fmtDate(d)) + (d === todayStr() ? ' · today' : '') + '</span>' : '') + '</div>' +
@@ -18036,7 +18047,7 @@ function recentImpressionCard(){
 function recentPlanCard(){
   const p = curP() || {}, d = lastPlanDate(p), lines = d ? planSrc(p.plans[d]) : [];
   return '<div class="card planc"><div class="chead"><span class="ct">Most recent plan</span>' + (d ? '<span class="cn">Visit ' + esc(fmtDate(d)) + (d === todayStr() ? ' · today' : '') + '</span>' : '') + '</div>' +
-    (lines.length ? '<ol class="planview">' + lines.map(x => '<li dir="auto">' + esc(x) + '</li>').join('') + '</ol>' : '<span class="nodata">No plan recorded yet</span>') + '</div>';
+    (lines.length ? planOL(lines, 'planview') : '<span class="nodata">No plan recorded yet</span>') + '</div>';
 }
 /* ---------- PROGRESSION SUMMARY: yearly rate of change per measure (straight-line trend through visit values) ---------- */
 /* motor examination measures only (no patient questionnaires); a rate needs 2+ visit days spread over about 3 months or more */
@@ -18192,7 +18203,7 @@ function summaryHTML(m){
       '<div class="mztl">' + m.mz.timeline + '</div><ul class="mznotes">' + m.mz.notes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'; }
   b += '<h2>Most recent visit' + (m.vd ? ' · ' + esc(fmtDate(m.vd)) : '') + '</h2>' + (!m.vd ? '<p class="mut">No impression or plan recorded yet.</p>' :
     (m.impr.i ? '<p style="margin:2px 0"><span class="mut">Impression</span><br><span dir="auto" style="white-space:pre-wrap">' + esc(m.impr.i) + '</span></p>' : '') +
-    (m.plan.length ? '<p style="margin:6px 0 0"><span class="mut">Plan</span></p><ol>' + m.plan.map(x => '<li dir="auto">' + esc(x) + '</li>').join('') + '</ol>' : ''));
+    (m.plan.length ? '<p style="margin:6px 0 0"><span class="mut">Plan</span></p>' + planOL(m.plan) : ''));
   b += '<p class="foot">Progression: ' + esc(PROG_NOTE) + ' Prepared from the Movement Dashboard record; check against the clinical notes.</p>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patient summary ' + esc(m.pid) + ' ' + esc(m.today) + '</title><style>' + PAPER_CSS + SUM_CSS + '</style></head><body><main>' + b + '</main></body></html>';
 }
@@ -19053,7 +19064,7 @@ function copySheetHTML(){
   const ini = [d.fi, d.la].filter(Boolean).join('.'), a = (d.d && d.m && d.y) ? ageOf(+d.d, +d.m, +d.y, new Date()) : null;
   const dx = dxList(pd).filter(x => x.n), plans = p.plans || {};
   const pdates = [lastPlanDate(p)].filter(Boolean);
-  const ol = date => '<ol>' + ptPlanLines(p, date).lines.map(x => '<li dir="auto">' + esc(x) + '</li>').join('') + '</ol>';
+  const ol = date => planOL(ptPlanLines(p, date).lines, '', pNum);
   const eduT = eduDayOf(p, todayStr());
   let b = '<h1>' + pt('welcome') + (ini ? ' ' + esc(ini) : '') + '</h1><p class="facts">' +
     (a ? '<span>' + pt('age') + ': <b>' + pNum(a.yrs) + ' ' + pt('years') + '</b></span>' : '') + (d.sex ? '<span>' + pt('gender') + ': <b>' + pt(d.sex) + '</b></span>' : '') +

@@ -1,7 +1,7 @@
 /* Movement Dashboard web app: offline copy and updates.
    A new release changes VERSION, so the browser installs the new worker in the background.
    It waits until the user taps "Back up and update" in the app (message 'skip-waiting'). */
-const VERSION = '2026.12.30.4';
+const VERSION = '2026.12.30.5';
 const CACHE = 'movement-app-' + VERSION, FONTS = 'movement-fonts';
 const FILES = ['./', 'index.html', 'wa.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
