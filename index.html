@@ -17824,13 +17824,21 @@ async function cohortCSV(){
 }
 function appVersionLine(){
   const v = (window.WA && WA.VERSION) || '';
-  return '<p class="hint" id="wa_ver" style="text-align:center;margin:18px 0 6px">Movement Dashboard web · ' + (v && v.indexOf('__') < 0 ? 'version ' + esc(v) : 'test copy (not published)') + '</p>';
+  return '<p class="hint" id="wa_ver" style="text-align:center;margin:18px 0 6px">Movement Dashboard web · ' + (v && v.indexOf('__') < 0 ? 'version ' + esc(v) : 'test copy (not published)') +
+    ' · <button type="button" class="linkbtn" id="wa_chk" style="background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer">Check for updates</button><span id="wa_chkmsg"></span></p>';
 }
 function homeToolsHTML(){
   return '<details class="panel hdet" id="codet"' + (ui.coOpen ? ' open' : '') + '><summary>Cohort search</summary><div id="cobody"></div></details>' +
     masarPanelHTML() + clinPanelHTML() + '<details class="panel hdet" id="bkdet"' + (ui.bkOpen ? ' open' : '') + '><summary>Backup and restore<span id="bkbadge"></span></summary><div id="bkbody"><div id="bkrem"></div>' + backupPanelHTML() + '</div></details>' + appVersionLine();
 }
 function wireHomeTools(){
+  const chk = $('#wa_chk');
+  if (chk) chk.addEventListener('click', async () => {
+    const m = $('#wa_chkmsg'); m.textContent = ' · checking…';
+    const r = window.WA && WA.checkForUpdate ? await WA.checkForUpdate() : 'latest';
+    m.textContent = r === 'ready' ? ' · a new version is ready (see the bar below)' : r === 'downloading' ? ' · downloading a new version, the bar appears when it is ready' : r === 'offline' ? ' · you are offline, try again when connected' : ' · you have the latest version';
+    if (r === 'downloading') setTimeout(() => WA.checkForUpdate(), 4000);
+  });
   const cd = $('#codet'), bd = $('#bkdet'); if (!cd || !bd) return;
   cd.addEventListener('toggle', () => { ui.coOpen = cd.open; }); bd.addEventListener('toggle', () => { ui.bkOpen = bd.open; });
   renderCohort();

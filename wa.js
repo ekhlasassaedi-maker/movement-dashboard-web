@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const WA = window.WA = {};
-  WA.VERSION = '2026.12.30.5';
+  WA.VERSION = '2026.12.30.6';
   WA.DATA_VERSION = 1;
   const ITER = 600000;
   const DB_NAME = 'movement-dashboard';
@@ -384,8 +384,26 @@
     renderBadge(); armIdle();
     try { if (navigator.storage && navigator.storage.persist) WA.persisted = await navigator.storage.persist(); } catch (x) { WA.persisted = false; }
     setTimeout(() => { WA.autoBackup().catch(() => {}); }, 1500);
+    setTimeout(() => { afterUpdate().catch(() => {}); }, 2500);
     registerSW();
   };
+  /* A home-screen app that is closed fully takes a downloaded update on its next open, without the
+     "Back up and update" bar. So on the first open of a new version, save the copy then instead:
+     by itself into the backup folder on Windows, or with one tap on iPad and iPhone. */
+  async function afterUpdate() {
+    const v = WA.VERSION; if (!v || v.indexOf('__') >= 0) return;
+    const prev = await kvGet('appVersion'); if (prev === v) return;
+    await kvSet('appVersion', v);
+    if (!prev || !WA.hooks.backupAll || (!mem.p.length && !mem.e.length)) return;
+    const before = await kvGet('backedBeforeUpdate'); if (before && Date.now() - before < 15 * 60000) return;
+    if (await folder(false)) { await WA.autoBackup(true); return; }
+    if ($('#waupd')) return;
+    const bar = document.createElement('div'); bar.id = 'waupd'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span><b>Updated to version ' + v + '.</b> Save a backup now to keep a copy of your records.</span><button class="pri" id="waupgo" type="button">Back up now</button><button id="waupnot" type="button">Later</button>';
+    document.body.appendChild(bar);
+    $('#waupnot').onclick = () => bar.remove();
+    $('#waupgo').onclick = async () => { try { if (await WA.hooks.backupAll({ afterUpdate: true })) bar.remove(); } catch (x) {} };
+  }
   WA.setIdle = async m => { idleMin = m; await kvSet('idleMin', m); };
   WA.idle = () => idleMin;
 
@@ -488,18 +506,33 @@
   };
 
   /* ---------- updates ---------- */
-  let waiting = null;
+  let waiting = null, swReg = null, lastPoll = 0;
   function registerSW() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js').then(reg => {
-      const check = () => { if (reg.waiting) showUpdate(reg.waiting); };
-      check();
-      reg.addEventListener('updatefound', () => { const n = reg.installing; if (n) n.addEventListener('statechange', () => { if (n.state === 'installed' && navigator.serviceWorker.controller) showUpdate(n); }); });
-      setInterval(() => reg.update().catch(() => {}), 6 * 3600 * 1000);
+    const watch = n => { if (n) n.addEventListener('statechange', () => { if (n.state === 'installed' && navigator.serviceWorker.controller) showUpdate(n); }); };
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      swReg = reg;
+      const check = () => { if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting); };
+      check(); watch(reg.installing);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+      /* a home-screen app on iPhone or iPad often comes back from the background without reloading, so look again whenever it comes back to the screen (at most once a minute) */
+      const poll = force => { const now = Date.now(); if (!force && now - lastPoll < 60000) return; lastPoll = now; reg.update().then(check).catch(() => {}); };
+      poll(true);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
+      window.addEventListener('online', () => poll());
+      setInterval(() => poll(), 3600 * 1000);
     }).catch(() => {});
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
   }
+  /* "Check for updates" on the home page: 'ready', 'downloading', 'latest' or 'offline' */
+  WA.checkForUpdate = async () => {
+    if (!swReg) return navigator.onLine === false ? 'offline' : 'latest';
+    try { lastPoll = Date.now(); await swReg.update(); } catch (x) { return 'offline'; }
+    if (swReg.waiting && navigator.serviceWorker.controller) { showUpdate(swReg.waiting); return 'ready'; }
+    if (swReg.installing) return 'downloading';
+    return 'latest';
+  };
   function showUpdate(w) {
     waiting = w; if ($('#waupd')) return;
     const bar = document.createElement('div'); bar.id = 'waupd'; bar.setAttribute('role', 'status');
@@ -518,6 +551,7 @@
       if (!$('#waupany')) { const b = document.createElement('button'); b.id = 'waupany'; b.type = 'button'; b.textContent = 'Update without a backup'; b.onclick = () => skip(); $('#waupd').appendChild(b); }
       return;
     }
+    try { await kvSet('backedBeforeUpdate', Date.now()); } catch (x) {}
     skip();
   };
   function skip() { if (waiting) waiting.postMessage({ type: 'skip-waiting' }); else location.reload(); }
