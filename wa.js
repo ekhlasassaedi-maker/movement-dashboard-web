@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const WA = window.WA = {};
-  WA.VERSION = '2026.12.30.3';
+  WA.VERSION = '2026.12.30.4';
   WA.DATA_VERSION = 1;
   const ITER = 600000;
   const DB_NAME = 'movement-dashboard';

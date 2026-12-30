@@ -839,6 +839,9 @@ input[type=search]{background:var(--surface);border-color:var(--line);box-shadow
 .utilbtn{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px dashed var(--line);border-radius:999px;background:transparent;color:var(--ink-2);font-size:.85rem;cursor:pointer}
 .utilbtn small{color:var(--ink-2);opacity:.75}
 .utilbtn:hover{color:var(--ink);border-color:var(--ink-2)}
+.card.editable{cursor:pointer;transition:border-color .15s}.card.editable:hover,.card.editable:focus-visible{border-color:var(--accent)}
+.editchip{margin-left:auto;font-size:.78rem;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--accent)}
+.subh.flash{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
 </style>
 
 <div class="app">
@@ -14418,7 +14421,7 @@ function rxRowHTML(l, i){
 function rxHTML(){
   const rx = prof.pd.rx;
   const sec = (l, title, add) => '<div class="subh">' + title + '</div><div class="rxlist" id="rx_' + l + '">' + rx[l].map((r, i) => rxRowHTML(l, i)).join('') + '</div><button class="btn small" type="button" data-act="addrx" data-l="' + l + '">+ ' + add + '</button>';
-  return sec('cur', 'Current treatment', 'Add medication') + '<div class="subh">Medication table</div><div id="rxtbl">' + rxTableHTML() + '</div>' + sec('past', 'Past medications', 'Add past medication');
+  return sec('cur', 'Current treatment', 'Add medication') + '<div class="subh" id="rxed">Medication table</div><div id="rxtbl">' + rxTableHTML() + '</div>' + sec('past', 'Past medications', 'Add past medication');
 }
 const TBL_MIN = 8, TBL_MAX = 30;
 /* medication table rows; older records built the table from the current-treatment list */
@@ -14519,7 +14522,7 @@ function botoxHTML(){
   if (!bxApplies(prof.pd)) return '';
   const b = ensureBotox();
   const f = (k, label, extra) => '<div class="field"><label><span class="lbl">' + label + '</span><input class="txt" dir="auto" data-p="pd.botox.' + k + '" data-kind="txt" maxlength="80" autocomplete="off" value="' + esc(pv('pd.botox.' + k)) + '"' + (extra || '') + '></label></div>';
-  return '<div class="subh">Botulinum toxin</div>' +
+  return '<div class="subh" id="bxed">Botulinum toxin</div>' +
     '<div class="nmgrid"><div class="nmcard' + (b.ongoing ? ' on' : '') + '"><label class="chk"><input type="checkbox" data-p="pd.botox.ongoing"' + (b.ongoing ? ' checked' : '') + '><span>Ongoing</span></label></div>' +
     '<div class="nmcard' + (b.past ? ' on' : '') + '"><label class="chk"><input type="checkbox" data-p="pd.botox.past"' + (b.past ? ' checked' : '') + '><span>Past</span></label></div></div>' +
     '<div class="bxgrid"><div class="field"><span>Date of last injection</span><div class="dobrow">' +
@@ -14546,7 +14549,7 @@ function bxDisplay(pd){
   if (!st.length && !last) return '';
   if (effType(pd) === 'Parkinsonism' && !st.length) return '';
   const dl = last ? bxDateLabel(last) : '', tx = last ? trimS(last.toxin) : '';
-  return '<div class="pcards" style="margin-top:10px"><div class="card pcard"><div class="chead"><span class="ct">Botulinum toxin</span>' + (st.length ? '<span class="cn">' + esc(st.join(' · ')) + '</span>' : '') + '</div><div class="pbody">' +
+  return '<div class="pcards" style="margin-top:10px"><div class="card pcard editable" data-edit="bxed" role="button" tabindex="0" aria-label="Edit botulinum toxin injections"><div class="chead"><span class="ct">Botulinum toxin</span>' + (st.length ? '<span class="cn">' + esc(st.join(' · ')) + '</span>' : '') + '<span class="editchip" aria-hidden="true">Edit</span></div><div class="pbody">' +
     (dl ? '<div class="pline"><span class="fl">Last injection</span><span class="dchip">' + esc(dl) + '</span></div>' : '') +
     (tx ? '<div class="pline"><span class="fl">Toxin</span><span class="pv">' + esc(tx) + '</span></div>' : '') +
     (!dl && !tx ? '<span class="nodata">No injection recorded yet</span>' : '') +
@@ -14750,7 +14753,7 @@ function rxDisplay(pd){
   if (cur.length) h += '<div class="card pcard"><div class="chead"><span class="ct">Current treatment</span><span class="cn">' + cur.length + '</span></div><div class="pbody"><div class="pills">' + cur.map(r => '<span class="pill">' + esc(nm(r) || 'Medication') + (validYear(r.y) ? '<small>' + validYear(r.y) + '</small>' : '') + '</span>').join('') + '</div></div></div>';
   if (past.length) h += '<div class="card pcard"><div class="chead"><span class="ct">Past medications</span><span class="cn">' + past.length + '</span></div><div class="pbody">' + past.map(r => '<div><span class="pv">' + esc(nm(r) || 'Medication') + '</span>' + (tr(r.se) ? '<div class="pnote">Side effect: ' + esc(tr(r.se)) + '</div>' : '') + '</div>').join('') + '</div></div>';
   const md = medExportData(pd);
-  const tbl = md.meds.length ? '<div class="card" style="margin-top:10px"><div class="chead"><span class="ct">Medication table</span><span class="cn">' + md.meds.length + '</span></div><div class="tscroll rxtable" style="margin-top:0"><table class="flow"><thead><tr><th class="num">#</th><th class="first">Scientific</th><th>Brand</th>' +
+  const tbl = md.meds.length ? '<div class="card editable" style="margin-top:10px" data-edit="rxed" role="button" tabindex="0" aria-label="Edit the medication table"><div class="chead"><span class="ct">Medication table</span><span class="cn">' + md.meds.length + '</span><span class="editchip" aria-hidden="true">Edit</span></div><div class="tscroll rxtable" style="margin-top:0"><table class="flow"><thead><tr><th class="num">#</th><th class="first">Scientific</th><th>Brand</th>' +
     md.columns.map(c => '<th dir="auto">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + md.meds.map((m, i) => '<tr><td class="num">' + (i + 1) + '</td><td class="first" dir="auto">' + esc(m.name) + '</td><td dir="auto">' + esc(m.generic) + '</td>' + m.cells.map(c => '<td dir="auto">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>' : '';
   return (h ? '<div class="pcards" style="margin-top:10px">' + h + '</div>' : '') + tbl;
 }
@@ -14990,6 +14993,14 @@ function showView(v){
   if (v === 'dash') autoSavePending();
   ui.pview = v; renderParticipant();
   try { window.scrollTo(0, 0); } catch (e) {}
+  if (v === 'profile' && ui.profJump) { const id = ui.profJump; ui.profJump = null; setTimeout(() => jumpToEdit(id), 0); }
+}
+/* open the profile at one section (from tapping a table on the dashboard), opening any closed sections around it */
+function jumpToEdit(id){
+  const t = document.getElementById(id); if (!t) return;
+  for (let d = t.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1600);
 }
 function renderParticipant(){
   const m = $('#main'), v = ui.pview || 'dash';
@@ -15016,6 +15027,9 @@ function renderDashPage(m){
     '</div><div class="utilrow"><button class="utilbtn" id="expbtn" type="button" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span>Export data</span><small>CSV or JSON backup</small></button></div><div id="exppanel"></div>';
   $('#back').addEventListener('click', goHome);
   $('#dash').addEventListener('click', e => { if (e.target.closest('#copyid')) copyId(); const t = e.target.closest('[data-tgl]'); if (t) toggleSeries(t.dataset.tgl); const pm = e.target.closest('[data-ptmode]'); if (pm) { autoSavePending(); openPatientView(pm.dataset.ptmode); } if (e.target.closest('#edbtn')) showView('edu'); if (e.target.closest('#vsbtn')) showView('vscales'); const mr = e.target.closest('[data-mzr]'); if (mr) { ui.mzRange = +mr.dataset.mzr; renderDash(); } if (e.target.closest('[data-mzopen]')) showView('masar'); if (e.target.closest('[data-mzlatest]')) { ui.mzEnd = null; renderDash(); } });
+  const goEdit = c => { if (!c) return false; autoSavePending(); ui.profJump = c.dataset.edit; showView('profile'); return true; };
+  $('#dash').addEventListener('click', e => { if (e.target.closest('summary, a, button, input, select')) return; goEdit(e.target.closest('[data-edit]')); });
+  $('#dash').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-edit]')) { e.preventDefault(); goEdit(e.target); } });
   $('#dash').addEventListener('click', e => {
     const b = e.target.closest('[data-snapcfg]'); if (b) { ui.snapCfg = !ui.snapCfg; renderDash(); return; }
     const i = e.target.closest('[data-phinfo]'); if (i) { const sc = i.closest('.phsec'), n = sc && sc.querySelector('.phnote'); if (!n) return; n.hidden = !n.hidden; i.classList.toggle('open', !n.hidden); i.setAttribute('aria-expanded', String(!n.hidden)); ui.phInfo = ui.phInfo || {}; ui.phInfo[i.dataset.phinfo] = !n.hidden; }
